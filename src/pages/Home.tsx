@@ -2,6 +2,43 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Play, Sparkles, Zap, Shield, Globe, ArrowRight } from 'lucide-react';
 import { motion } from 'motion/react';
+import { supabase, isConfigured } from '../lib/supabase';
+
+const DatabaseStatus = () => {
+  const [status, setStatus] = React.useState<'checking' | 'connected' | 'error'>('checking');
+
+  React.useEffect(() => {
+    if (!isConfigured) {
+      setStatus('error');
+      return;
+    }
+    const checkConnection = async () => {
+      try {
+        const { error } = await supabase.from('users').select('count', { count: 'exact', head: true });
+        if (error) throw error;
+        setStatus('connected');
+      } catch (err) {
+        console.error('Database connection error:', err);
+        setStatus('error');
+      }
+    };
+    checkConnection();
+  }, []);
+
+  if (status === 'checking') return <div className="text-xs text-zinc-500">Checking database connection...</div>;
+  if (status === 'error') return (
+    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
+      <div className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
+      Database Connection Failed
+    </div>
+  );
+  return (
+    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs">
+      <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+      Database Connected
+    </div>
+  );
+};
 
 const FeatureCard = ({ icon: Icon, title, description }: { icon: any, title: string, description: string }) => (
   <div className="p-6 rounded-2xl bg-zinc-900/50 border border-zinc-800/50 hover:border-indigo-500/30 transition-all group">
@@ -27,14 +64,17 @@ export const Home = () => {
             <Sparkles className="w-4 h-4" />
             <span>100% Free & Open Source</span>
           </div>
+          <div className="mb-4">
+            <DatabaseStatus />
+          </div>
           <h1 className="text-6xl md:text-8xl font-bold tracking-tight leading-[1.1]">
-            AI Video Studio <br />
+            My promptvision AI <br />
             <span className="bg-gradient-to-r from-emerald-400 via-teal-400 to-indigo-400 bg-clip-text text-transparent">
-              No Keys Required
+              Vision to Video
             </span>
           </h1>
           <p className="text-xl text-zinc-400 max-w-2xl mx-auto mt-6 leading-relaxed">
-            The world's first fully free AI video generator. Create stunning cinematic videos from text using open-source models right in your browser.
+            Turn your prompts into cinematic visions. Create stunning videos from text using advanced AI models right in your browser.
           </p>
           <div className="flex items-center justify-center gap-4 mt-10">
             <Link

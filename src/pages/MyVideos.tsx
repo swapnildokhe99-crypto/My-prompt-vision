@@ -2,14 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Play, Calendar, Video, Trash2, ExternalLink } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useAuth } from '../AuthContext';
+import { supabase } from '../lib/supabase';
 
 interface VideoData {
   id: string;
   prompt: string;
-  style: string;
-  resolution: string;
-  videoUrl: string;
-  createdAt: string;
+  video_url: string;
+  created_at: string;
 }
 
 export const MyVideos = () => {
@@ -18,16 +17,42 @@ export const MyVideos = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const savedVideos = JSON.parse(localStorage.getItem('my_videos') || '[]');
-    // Filter by user if needed, but for demo we show all local ones
-    setVideos(savedVideos);
-    setLoading(false);
+    if (!user) {
+      setVideos([]);
+      setLoading(false);
+      return;
+    }
+
+    const fetchVideos = async () => {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('videos')
+        .select('*')
+        .eq('user_id', user.uid)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Error fetching videos:', error);
+      } else {
+        setVideos(data || []);
+      }
+      setLoading(false);
+    };
+
+    fetchVideos();
   }, [user]);
 
-  const handleDelete = (id: string) => {
-    const updated = videos.filter(v => v.id !== id);
-    setVideos(updated);
-    localStorage.setItem('my_videos', JSON.stringify(updated));
+  const handleDelete = async (id: string) => {
+    const { error } = await supabase
+      .from('videos')
+      .delete()
+      .eq('id', id);
+
+    if (error) {
+      console.error('Error deleting video:', error);
+    } else {
+      setVideos(videos.filter(v => v.id !== id));
+    }
   };
 
   if (loading) {
@@ -79,7 +104,7 @@ export const MyVideos = () => {
                   </div>
                 </div>
                 <div className="absolute top-3 right-3 px-2 py-1 rounded-lg bg-black/60 backdrop-blur-md text-[10px] font-bold text-white uppercase tracking-wider">
-                  {video.style}
+                  Video
                 </div>
               </div>
               <div className="p-5 space-y-4">
@@ -89,12 +114,17 @@ export const MyVideos = () => {
                 <div className="flex items-center justify-between text-xs text-zinc-500">
                   <div className="flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5" />
-                    {new Date(video.createdAt).toLocaleDateString()}
+                    {new Date(video.created_at).toLocaleDateString()}
                   </div>
                   <div className="flex items-center gap-3">
-                    <button className="hover:text-zinc-300 transition-colors">
+                    <a 
+                      href={video.video_url} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="hover:text-zinc-300 transition-colors"
+                    >
                       <ExternalLink className="w-4 h-4" />
-                    </button>
+                    </a>
                     <button 
                       onClick={() => handleDelete(video.id)}
                       className="hover:text-red-400 transition-colors"

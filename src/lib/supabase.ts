@@ -8,6 +8,8 @@ if (!supabaseUrl || !supabaseAnonKey) {
   console.warn('Supabase credentials missing. Some features may not work.');
 }
 
+export const isConfigured = !!supabaseUrl && !supabaseUrl.includes('placeholder');
+
 export const supabase = createClient(
   supabaseUrl || 'https://placeholder.supabase.co',
   supabaseAnonKey || 'placeholder-key'

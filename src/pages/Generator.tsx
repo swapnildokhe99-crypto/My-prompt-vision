@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile, toBlobURL } from '@ffmpeg/util';
+import { supabase } from '../lib/supabase';
 
 const STYLES = [
   { id: 'cinematic', label: 'Cinematic', icon: '🎬' },
@@ -237,25 +238,81 @@ export const Generator = () => {
       ]);
 
       const data = await ffmpeg.readFile('output.mp4');
-      const videoUrl = URL.createObjectURL(new Blob([(data as any).buffer], { type: 'video/mp4' }));
+      const videoBlob = new Blob([(data as any).buffer], { type: 'video/mp4' });
+      const videoUrl = URL.createObjectURL(videoBlob);
       setGeneratedVideo(videoUrl);
       setStatus('Video ready!');
 
       // Start narration
       speak(prompt);
 
-      // Save to LocalStorage
-      const savedVideos = JSON.parse(localStorage.getItem('my_videos') || '[]');
-      const newVideo = {
-        id: Math.random().toString(36).substr(2, 9),
-        userId: user?.uid || 'anonymous',
-        prompt,
-        style,
-        resolution,
-        videoUrl: videoUrl, // Note: this is a blob URL, won't persist across refreshes unless we store the blob
-        createdAt: new Date().toISOString(),
-      };
-      localStorage.setItem('my_videos', JSON.stringify([newVideo, ...savedVideos]));
+      // Save to Supabase if user is logged in
+      if (user) {
+        setStatus('Saving to cloud...');
+        const fileName = `${user.uid}/${Date.now()}.mp4`;
+        
+        // 1. Upload to Storage
+        const { error: uploadError } = await supabase.storage
+          .from('videos')
+          .upload(fileName, videoBlob);
+
+        if (uploadError) {
+          console.error('Upload error:', uploadError);
+          setStatus('Video ready! (Cloud save failed)');
+        } else {
+          // 2. Get Public URL
+          const { data: { publicUrl } } = supabase.storage
+            .from('videos')
+            .getPublicUrl(fileName);
+
+          // 3. Get or Create a Default Project
+          let projectId = null;
+          try {
+            const { data: projects } = await supabase
+              .from('projects')
+              .select('id')
+              .eq('user_id', user.uid)
+              .limit(1);
+            
+            if (projects && projects.length > 0) {
+              projectId = projects[0].id;
+            } else {
+              const { data: newProject } = await supabase
+                .from('projects')
+                .insert({
+                  user_id: user.uid,
+                  title: 'Default Project',
+                  description: 'Automatically created for My promptvision AI'
+                })
+                .select()
+                .single();
+              if (newProject) projectId = newProject.id;
+            }
+          } catch (err) {
+            console.error('Error handling project:', err);
+          }
+
+          // 4. Save to Database
+          const { error: dbError } = await supabase
+            .from('videos')
+            .insert({
+              user_id: user.uid,
+              project_id: projectId,
+              prompt,
+              video_url: publicUrl,
+              status: 'completed',
+            });
+
+          if (dbError) {
+            console.error('Database error:', dbError);
+            setStatus('Video ready! (Database save failed)');
+          } else {
+            setStatus('Video saved to cloud!');
+          }
+        }
+      } else {
+        setStatus('Video ready! (Login to save to cloud)');
+      }
 
     } catch (error) {
       console.error(error);
@@ -277,8 +334,8 @@ export const Generator = () => {
     <div className="max-w-6xl mx-auto space-y-12">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-white mb-2">Free AI Video Generator</h1>
-          <p className="text-zinc-400">Powered by Gemini & FFmpeg.wasm (No API Keys Required)</p>
+          <h1 className="text-3xl font-bold text-white mb-2">My promptvision AI</h1>
+          <p className="text-zinc-400">Transform your imagination into cinematic reality</p>
         </div>
         <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-zinc-400">
           <Zap className="w-4 h-4 text-emerald-400" />

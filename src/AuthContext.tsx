@@ -36,16 +36,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
+    const syncUser = async (supabaseUser: SupabaseUser | null) => {
+      const mapped = mapUser(supabaseUser);
+      setUser(mapped);
+      
+      if (supabaseUser) {
+        // Sync to public.users table
+        try {
+          await supabase.from('users').upsert({
+            id: supabaseUser.id,
+            name: supabaseUser.user_metadata?.full_name || supabaseUser.email?.split('@')[0] || 'User',
+            email: supabaseUser.email!,
+          }, { onConflict: 'email' });
+        } catch (err) {
+          console.error('Error syncing user to public.users:', err);
+        }
+      }
+      
+      setLoading(false);
+    };
+
     // Check active sessions and sets the user
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(mapUser(session?.user ?? null));
-      setLoading(false);
+      syncUser(session?.user ?? null);
     });
 
     // Listen for changes on auth state (logged in, signed out, etc.)
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(mapUser(session?.user ?? null));
-      setLoading(false);
+      syncUser(session?.user ?? null);
     });
 
     return () => subscription.unsubscribe();
