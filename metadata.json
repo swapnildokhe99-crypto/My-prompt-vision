@@ -1,0 +1,8 @@
+{
+  "name": "FreeAI Video Studio",
+  "description": "A completely free AI video generation platform that uses open-source models and browser-based processing to turn your stories into cinematic videos without any paid API keys.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
