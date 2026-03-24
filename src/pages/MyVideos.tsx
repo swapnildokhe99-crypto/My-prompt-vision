@@ -24,7 +24,6 @@ export const MyVideos = () => {
     }
 
     const fetchVideos = async () => {
-      setLoading(true);
       const { data, error } = await supabase
         .from('videos')
         .select('*')
@@ -40,18 +39,34 @@ export const MyVideos = () => {
     };
 
     fetchVideos();
+
+    // Real-time subscription
+    const channel = supabase
+      .channel('videos_changes')
+      .on('postgres_changes', { 
+        event: '*', 
+        schema: 'public', 
+        table: 'videos',
+        filter: `user_id=eq.${user.uid}`
+      }, () => {
+        fetchVideos();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [user]);
 
   const handleDelete = async (id: string) => {
-    const { error } = await supabase
-      .from('videos')
-      .delete()
-      .eq('id', id);
-
-    if (error) {
+    try {
+      const { error } = await supabase
+        .from('videos')
+        .delete()
+        .eq('id', id);
+      if (error) throw error;
+    } catch (error) {
       console.error('Error deleting video:', error);
-    } else {
-      setVideos(videos.filter(v => v.id !== id));
     }
   };
 

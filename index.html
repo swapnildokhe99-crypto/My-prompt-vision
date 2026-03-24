@@ -9,6 +9,12 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      // Close the popup window if it's an OAuth callback
+      if (window.opener && (window.location.hash.includes('access_token') || window.location.search.includes('code='))) {
+        window.close();
+      }
+    </script>
   </body>
 </html>
 

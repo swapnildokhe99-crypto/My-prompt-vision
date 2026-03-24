@@ -12,6 +12,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   login: () => Promise<void>;
+  emailLogin: (email: string) => Promise<{ error: any }>;
   logout: () => Promise<void>;
 }
 
@@ -19,6 +20,7 @@ const AuthContext = createContext<AuthContextType>({
   user: null, 
   loading: true,
   login: async () => {},
+  emailLogin: async () => ({ error: null }),
   logout: async () => {}
 });
 
@@ -36,60 +38,99 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
-    const syncUser = async (supabaseUser: SupabaseUser | null) => {
-      const mapped = mapUser(supabaseUser);
-      setUser(mapped);
-      
-      if (supabaseUser) {
-        // Sync to public.users table
-        try {
-          await supabase.from('users').upsert({
-            id: supabaseUser.id,
-            name: supabaseUser.user_metadata?.full_name || supabaseUser.email?.split('@')[0] || 'User',
-            email: supabaseUser.email!,
-          }, { onConflict: 'email' });
-        } catch (err) {
-          console.error('Error syncing user to public.users:', err);
-        }
-      }
-      
-      setLoading(false);
-    };
-
-    // Check active sessions and sets the user
+    // Initial session check
     supabase.auth.getSession().then(({ data: { session } }) => {
-      syncUser(session?.user ?? null);
+      const mapped = mapUser(session?.user || null);
+      setUser(mapped);
+      setLoading(false);
     });
 
-    // Listen for changes on auth state (logged in, signed out, etc.)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      syncUser(session?.user ?? null);
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      console.log('Auth event:', event, session?.user?.email);
+      const mapped = mapUser(session?.user || null);
+      setUser(mapped);
+      setLoading(false);
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
   const login = async () => {
-    // For simplicity in this demo, we'll use a simple email/password sign up/in
-    // or you can implement OAuth. Let's provide a basic sign in with a demo account
-    // or trigger the Supabase Auth UI if you had one.
-    // Here we'll just use a simple sign in that users can configure.
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: window.location.origin
+    try {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin,
+          skipBrowserRedirect: true,
+        }
+      });
+      
+      if (error) throw error;
+      
+      if (data?.url) {
+        // Open the Google Auth URL in a popup
+        const width = 600;
+        const height = 700;
+        const left = window.screenX + (window.outerWidth - width) / 2;
+        const top = window.screenY + (window.outerHeight - height) / 2;
+        
+        const popup = window.open(
+          data.url,
+          'google-login',
+          `width=${width},height=${height},left=${left},top=${top}`
+        );
+        
+        if (!popup) {
+          throw new Error('Popup blocked. Please allow popups for this site or open in a new tab.');
+        }
       }
-    });
-    if (error) console.error('Error logging in:', error.message);
+    } catch (error: any) {
+      console.error('Error logging in:', error.message);
+      throw error;
+    }
+  };
+
+  const emailLogin = async (email: string) => {
+    try {
+      console.log('Attempting Magic Link login for:', email);
+      
+      if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_ANON_KEY) {
+        const error = new Error('Supabase configuration is missing. Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment variables.');
+        console.error(error);
+        return { error };
+      }
+
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: {
+          emailRedirectTo: window.location.origin,
+        }
+      });
+      
+      if (error) {
+        console.error('Supabase OTP Error:', error);
+      } else {
+        console.log('Magic Link sent successfully');
+      }
+      
+      return { error };
+    } catch (error: any) {
+      console.error('Unexpected error during email login:', error);
+      return { error };
+    }
   };
 
   const logout = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) console.error('Error logging out:', error.message);
+    try {
+      await supabase.auth.signOut();
+    } catch (error: any) {
+      console.error('Error logging out:', error.message);
+    }
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, emailLogin, logout }}>
       {children}
     </AuthContext.Provider>
   );

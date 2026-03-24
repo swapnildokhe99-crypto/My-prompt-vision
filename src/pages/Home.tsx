@@ -2,22 +2,26 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Play, Sparkles, Zap, Shield, Globe, ArrowRight } from 'lucide-react';
 import { motion } from 'motion/react';
-import { supabase, isConfigured } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 
 const DatabaseStatus = () => {
   const [status, setStatus] = React.useState<'checking' | 'connected' | 'error'>('checking');
 
   React.useEffect(() => {
-    if (!isConfigured) {
-      setStatus('error');
-      return;
-    }
     const checkConnection = async () => {
       try {
-        const { error } = await supabase.from('users').select('count', { count: 'exact', head: true });
-        if (error) throw error;
-        setStatus('connected');
-      } catch (err) {
+        const { error } = await supabase.from('videos').select('id').limit(1);
+        if (error && error.code !== 'PGRST116') { // PGRST116 is "no rows found" which is fine
+          // Check for specific auth/permission errors that still mean we're connected
+          if (error.code === '42501' || error.message?.includes('permission denied')) {
+            setStatus('connected');
+          } else {
+            throw error;
+          }
+        } else {
+          setStatus('connected');
+        }
+      } catch (err: any) {
         console.error('Database connection error:', err);
         setStatus('error');
       }
@@ -26,16 +30,37 @@ const DatabaseStatus = () => {
   }, []);
 
   if (status === 'checking') return <div className="text-xs text-zinc-500">Checking database connection...</div>;
+  
   if (status === 'error') return (
-    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
-      <div className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
-      Database Connection Failed
+    <div className="inline-flex flex-col items-center gap-4 p-6 rounded-3xl bg-red-500/5 border border-red-500/20 max-w-md mx-auto">
+      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/10 text-red-400 text-xs font-medium">
+        <div className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
+        Supabase Connection Required
+      </div>
+      <div className="text-left space-y-3">
+        <p className="text-sm text-zinc-400">To connect your database, please add these **Environment Variables** in the AI Studio Settings:</p>
+        <div className="space-y-2 font-mono text-[10px] bg-black/40 p-3 rounded-xl border border-white/5">
+          <div className="flex justify-between items-center text-zinc-300">
+            <span>VITE_SUPABASE_URL</span>
+            <span className="text-zinc-600">Your Project URL</span>
+          </div>
+          <div className="flex justify-between items-center text-zinc-300">
+            <span>VITE_SUPABASE_ANON_KEY</span>
+            <span className="text-zinc-600">Your Anon Key</span>
+          </div>
+        </div>
+        <div className="flex items-center justify-between">
+          <p className="text-[10px] text-zinc-500 italic">You can find these in your Supabase Dashboard under **Project Settings &gt; API**.</p>
+          <Link to="/setup" className="text-[10px] text-indigo-400 hover:underline">View Full Setup Guide</Link>
+        </div>
+      </div>
     </div>
   );
+
   return (
     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs">
       <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-      Database Connected
+      Supabase Connected
     </div>
   );
 };

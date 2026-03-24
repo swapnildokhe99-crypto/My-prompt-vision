@@ -3,7 +3,6 @@ import { Link, useLocation } from 'react-router-dom';
 import { LayoutDashboard, History, Library, Home, LogOut, User as UserIcon } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import { cn } from '../lib/utils';
-import { supabase, isConfigured } from '../lib/supabase';
 
 const SidebarItem = ({ to, icon: Icon, label, active }: { to: string, icon: any, label: string, active: boolean }) => (
   <Link
@@ -37,21 +36,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           <span className="text-xl font-bold tracking-tight bg-gradient-to-r from-white to-zinc-400 bg-clip-text text-transparent">
             My promptvision AI
           </span>
-        </div>
-
-        <div className="px-2">
-          <div className={cn(
-            "inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider border",
-            !isConfigured 
-              ? "bg-amber-500/10 border-amber-500/20 text-amber-400" 
-              : "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-          )}>
-            <div className={cn(
-              "w-1.5 h-1.5 rounded-full",
-              !isConfigured ? "bg-amber-400 animate-pulse" : "bg-emerald-400"
-            )} />
-            {!isConfigured ? 'Database Disconnected' : 'Database Connected'}
-          </div>
         </div>
 
         <nav className="flex flex-col gap-2 flex-1">

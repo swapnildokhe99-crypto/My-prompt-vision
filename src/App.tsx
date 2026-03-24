@@ -7,6 +7,7 @@ import { Generator } from './pages/Generator';
 import { MyVideos } from './pages/MyVideos';
 import { PromptLibrary } from './pages/PromptLibrary';
 import { Login } from './pages/Login';
+import { Setup } from './pages/Setup';
 import { useAuth } from './AuthContext';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -24,6 +25,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/setup" element={<Setup />} />
             <Route path="/generate" element={<ProtectedRoute><Generator /></ProtectedRoute>} />
             <Route path="/my-videos" element={<ProtectedRoute><MyVideos /></ProtectedRoute>} />
             <Route path="/library" element={<PromptLibrary />} />

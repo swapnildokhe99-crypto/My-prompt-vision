@@ -249,66 +249,37 @@ export const Generator = () => {
       // Save to Supabase if user is logged in
       if (user) {
         setStatus('Saving to cloud...');
-        const fileName = `${user.uid}/${Date.now()}.mp4`;
-        
-        // 1. Upload to Storage
-        const { error: uploadError } = await supabase.storage
-          .from('videos')
-          .upload(fileName, videoBlob);
-
-        if (uploadError) {
-          console.error('Upload error:', uploadError);
-          setStatus('Video ready! (Cloud save failed)');
-        } else {
+        try {
+          const fileName = `${user.uid}/${Date.now()}.mp4`;
+          
+          // 1. Upload to Storage
+          const { data: uploadData, error: uploadError } = await supabase.storage
+            .from('videos')
+            .upload(fileName, videoBlob);
+            
+          if (uploadError) throw uploadError;
+          
           // 2. Get Public URL
           const { data: { publicUrl } } = supabase.storage
             .from('videos')
             .getPublicUrl(fileName);
 
-          // 3. Get or Create a Default Project
-          let projectId = null;
-          try {
-            const { data: projects } = await supabase
-              .from('projects')
-              .select('id')
-              .eq('user_id', user.uid)
-              .limit(1);
-            
-            if (projects && projects.length > 0) {
-              projectId = projects[0].id;
-            } else {
-              const { data: newProject } = await supabase
-                .from('projects')
-                .insert({
-                  user_id: user.uid,
-                  title: 'Default Project',
-                  description: 'Automatically created for My promptvision AI'
-                })
-                .select()
-                .single();
-              if (newProject) projectId = newProject.id;
-            }
-          } catch (err) {
-            console.error('Error handling project:', err);
-          }
-
-          // 4. Save to Database
+          // 3. Save to Database
           const { error: dbError } = await supabase
             .from('videos')
             .insert({
               user_id: user.uid,
-              project_id: projectId,
               prompt,
               video_url: publicUrl,
               status: 'completed',
             });
 
-          if (dbError) {
-            console.error('Database error:', dbError);
-            setStatus('Video ready! (Database save failed)');
-          } else {
-            setStatus('Video saved to cloud!');
-          }
+          if (dbError) throw dbError;
+
+          setStatus('Video saved to cloud!');
+        } catch (err) {
+          console.error('Error saving to Supabase:', err);
+          setStatus('Video ready! (Cloud save failed)');
         }
       } else {
         setStatus('Video ready! (Login to save to cloud)');
